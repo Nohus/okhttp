@@ -43,6 +43,7 @@ import okio.buffer
 class CacheInterceptor : Interceptor {
   @Throws(IOException::class)
   override fun intercept(chain: Interceptor.Chain): Response {
+    println("intercept: ${chain.request().url}")
     val call = chain.call()
     val cache = chain.cache
     val cacheCandidate = cache?.get(chain.request().requestForCache())
@@ -78,6 +79,7 @@ class CacheInterceptor : Interceptor {
 
     // If we don't need the network, we're done.
     if (networkRequest == null) {
+      println("Returning cache response, not using network")
       return cacheResponse!!
         .newBuilder()
         .cacheResponse(cacheResponse.stripBody())
@@ -106,6 +108,7 @@ class CacheInterceptor : Interceptor {
     // If we have a cache response too, then we're doing a conditional get.
     if (cacheResponse != null) {
       if (networkResponse?.code == HTTP_NOT_MODIFIED) {
+        println("Received 304")
         val response =
           cacheResponse
             .newBuilder()
@@ -122,6 +125,7 @@ class CacheInterceptor : Interceptor {
         // Content-Encoding header (as performed by initContentStream()).
         cache!!.trackConditionalCacheHit()
         cache.update(cacheResponse, response)
+        println("Updated cache")
         return response.also {
           chain.eventListener.cacheHit(call, it)
         }
@@ -141,6 +145,7 @@ class CacheInterceptor : Interceptor {
       val cacheNetworkRequest = networkRequest.requestForCache()
 
       if (response.promisesBody() && CacheStrategy.isCacheable(response, cacheNetworkRequest)) {
+        println("Writing cacheable response")
         // Offer this request to the cache.
         val cacheRequest = cache.put(response.newBuilder().request(cacheNetworkRequest).build())
         return cacheWritingResponse(cacheRequest, response).also {
