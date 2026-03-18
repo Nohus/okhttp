@@ -29,10 +29,12 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.internal.cache.CacheRequest
 import okhttp3.internal.cache.CacheStrategy
 import okhttp3.internal.cache.DiskLruCache
+import okhttp3.internal.cache.DiskLruCache.Companion.JOURNAL_FILE_BACKUP
 import okhttp3.internal.closeQuietly
 import okhttp3.internal.concurrent.TaskRunner
 import okhttp3.internal.http.HttpMethod
 import okhttp3.internal.http.StatusLine
+import okhttp3.internal.isCivilized
 import okhttp3.internal.platform.Platform
 import okhttp3.internal.platform.Platform.Companion.WARN
 import okhttp3.internal.toLongOrDefault
@@ -189,6 +191,9 @@ class Cache internal constructor(
 
   val isClosed: Boolean
     get() = cache.isClosed()
+
+  val isFilesystemCivilised: Boolean
+    get() = cache.civilizedFileSystem
 
   internal fun get(request: Request): Response? {
     val key = key(request.url)

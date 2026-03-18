@@ -124,8 +124,8 @@ class CacheStrategy internal constructor(
     }
 
     /** Returns a strategy to satisfy [request] using [cacheResponse]. */
-    fun compute(): CacheStrategy {
-      val candidate = computeCandidate()
+    fun compute(isConditionalRequestAllowed: Boolean): CacheStrategy {
+      val candidate = computeCandidate(isConditionalRequestAllowed)
 
       // We're forbidden from using the network and the cache is insufficient.
       if (candidate.networkRequest != null && request.cacheControl.onlyIfCached) {
@@ -136,7 +136,7 @@ class CacheStrategy internal constructor(
     }
 
     /** Returns a strategy to use assuming the request can use the network. */
-    private fun computeCandidate(): CacheStrategy {
+    private fun computeCandidate(isConditionalRequestAllowed: Boolean): CacheStrategy {
       // No cached response.
       if (cacheResponse == null) {
         return CacheStrategy(request, null)
@@ -188,6 +188,21 @@ class CacheStrategy internal constructor(
           builder.addHeader("Warning", "113 HttpURLConnection \"Heuristic expiration\"")
         }
         return CacheStrategy(null, builder.build())
+      }
+
+      if (!isConditionalRequestAllowed) {
+        // There is no fresh cached response, and we are not allowed to use conditional requests.
+        // Make a regular request.
+        val nonConditionalRequestHeaders = request.headers.newBuilder()
+        if (request.url.host == "esi.evetech.net") {
+          nonConditionalRequestHeaders.addLenient("App-OkHttp-Workaround", "true")
+        }
+        val nonConditionalRequest =
+          request
+            .newBuilder()
+            .headers(nonConditionalRequestHeaders.build())
+            .build()
+        return CacheStrategy(nonConditionalRequest, null)
       }
 
       // Find a condition to add to the request. If the condition is satisfied, the response body
